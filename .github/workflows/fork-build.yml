@@ -1,0 +1,22 @@
+name: fork-build
+on:
+  push:
+    branches: [ci-build]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build/build.sh
+      - run: |
+          sudo apt-get install -y nasm >/dev/null
+          python3 -B src/port/check_asm.py --compiled || true
+          sha256sum src/*.elf src/radio/vi-radio.elf src/radio/custom/radiocustom.elf
+          git status --short
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leonida-ee
+          path: |
+            src/leonida-ee.elf
+            src/radio/vi-radio.elf
+            src/radio/custom/radiocustom.elf
