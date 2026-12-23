@@ -8,7 +8,8 @@ static int lines_write(const struct pline *l, int n, int on) {
     for (int k = 0; k < n; k++) if (l[k].n > (int)sizeof b) return -1;   /* nothing written if a line can't fit */
     for (int k = 0; k < n; k++) {
         int i = on ? k : n - 1 - k;              /* on: caves/data first, jump last; off: jump back first */
-        hexb(on ? l[i].new_ : l[i].orig, b, sizeof b);
+        if (on) line_new(g_base, &l[i], b, sizeof b);
+        else hexb(l[i].orig, b, sizeof b);
         if (phys_rw(g_base + l[i].rva, b, l[i].n, 1) || phys_rw(g_base + l[i].rva, c, l[i].n, 0) || memcmp(b, c, l[i].n)) return -1;
     }
     return 0;

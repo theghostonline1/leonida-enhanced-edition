@@ -26,6 +26,7 @@
 #include "playlist.h"
 #include "resample.h"                           /* band-limited resampler (lowbit, PR #173) */
 #include "../svc/vr_inject.h"
+#include <ps5/kernel.h>
 #include "onion/proc_dmap.h"
 #include "../../game_build.h"                    /* title IDs and the code check the payload uses */
 
@@ -543,6 +544,14 @@ static int grd(uint64_t va, void *dst, size_t n) { return g_gpid >= 0 && onion_p
 /* A game is written to only once its code is the one the payload checks (game_build.h), at the base the player
    uses: a game of another build or with another layout is left alone, as the payload leaves it. */
 static pid_t g_gcand, g_grej = -1;             // pid being checked; pid refused (its code differs)
+static uint64_t g_gcbase;                      // where the pid being checked has its eboot
+/* From firmware 14 the game loads at a different address on every start. 0 = not known yet: checked again later. */
+static uint64_t eboot_base(pid_t pid) {
+    uint32_t h;
+    if (kernel_dynlib_handle(pid, "eboot.bin", &h)) return 0;
+    intptr_t b = kernel_dynlib_mapbase_addr(pid, h);
+    return b > 0 ? (uint64_t)b : 0;
+}
 static int gcrd(uint64_t va, void *dst, size_t n) { return onion_proc_copyout(g_gcand, va, dst, n) ? -1 : 0; }
 static int gwr(uint64_t va, const void *src, size_t n) { return g_gpid >= 0 && onion_proc_copyin(g_gpid, va, src, n) == 0; }
 
@@ -786,15 +795,21 @@ static int poll_game(void) {
         if (p != g_grej) g_grej = -1;
         if (p >= 0 && p != g_gpid) {
             g_gcand = p;
-            enum game_build b = p == g_grej ? GAME_MISMATCH : game_build_check(0x400000, gcrd);
-            if (b == GAME_MISMATCH && p != g_grej) { L("game: pid %d left alone: not the " GAME_VERSION " code at 0x400000", (int)p); g_grej = p; }
+            g_gcbase = eboot_base(p);
+            enum game_build b = p == g_grej ? GAME_MISMATCH : game_build_check(g_gcbase, gcrd);
+            if (b == GAME_MISMATCH && p != g_grej) {
+                L("game: pid %d left alone: not the " GAME_VERSION " code at 0x%llx", (int)p, (unsigned long long)g_gcbase);
+                g_grej = p;
+            }
             if (b != GAME_MATCH) p = -1;       // unreadable: checked again at the next poll
         }
         if (p != g_gpid) {
             g_gpid = p;
             g_inveh = -1;
-            g_gbase = 0x400000;
-            if (p >= 0) L("game: GTA VI %s pid %d (eboot base 0x400000, as in every payload log; code checked)", g_gtid, (int)p);
+            if (p >= 0) {
+                g_gbase = g_gcbase;
+                L("game: GTA VI %s pid %d (eboot base 0x%llx, code checked)", g_gtid, (int)p, (unsigned long long)g_gbase);
+            }
             else L("game: GTA VI not running");
         }
     }

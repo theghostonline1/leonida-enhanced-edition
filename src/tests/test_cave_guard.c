@@ -53,6 +53,7 @@ static int fake_kill(pid_t pid, int sig) { (void)pid; stopped = sig == SIGSTOP; 
 static int fake_usleep(unsigned us) { (void)us; return 0; }
 #define kill fake_kill
 #define usleep fake_usleep
+#include "tab_base.h"
 #include "live_code.h"
 #include "cave_guard.h"
 
