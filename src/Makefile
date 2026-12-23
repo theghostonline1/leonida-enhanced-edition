@@ -25,7 +25,7 @@ leonida-ee.elf: vipatch.c game_build.h proc_rw.h patches.h cash.h cash_picker.h 
                caves.map port/caves.map check_caves.py port/check_asm.py port/tab_pointers.py port/tabrows.py $(wildcard asm/*.asm hz120/*.asm) $(GEN)
 	python3 check_caves.py
 	python3 port/check_asm.py
-	python3 port/tab_pointers.py
+	python3 -B port/tab_pointers.py
 	python3 fnv.py --header vi_radio_elf.h radiocustom_elf.h
 	$(CC) $(CFLAGS) -o $@ vipatch.c
 
