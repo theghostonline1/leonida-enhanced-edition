@@ -7,12 +7,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - run: bash build/build.sh
-      - run: |
-          sudo apt-get install -y nasm >/dev/null
-          python3 -B src/port/check_asm.py --compiled || true
-          sha256sum src/*.elf src/radio/vi-radio.elf src/radio/custom/radiocustom.elf
-          git status --short
+      - run: git status --short
+      - name: compiled check, mine and upstream
+        run: |
+          IMG=$(docker images -q leonida-ee-build | head -1)
+          git worktree add /tmp/up 976b991a 2>/dev/null || git worktree add /tmp/up $(git merge-base HEAD origin/main)
+          for d in "$PWD" /tmp/up; do echo "== $d"; docker run --rm -v "$d:/src" -w /src "$IMG" python3 -B src/port/check_asm.py --compiled 2>&1 || echo "exit $?"; done
       - uses: actions/upload-artifact@v4
         with:
           name: leonida-ee
